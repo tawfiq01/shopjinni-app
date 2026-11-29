@@ -110,6 +110,19 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
               onChanged: (value) => setState(() => _distributor = value),
             ),
           ),
+          if (_distributor != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _distributor!.currentBalance > 0
+                    ? 'Due to this distributor: ${_distributor!.currentBalance.toStringAsFixed(2)}'
+                    : 'No due with this distributor.',
+                style: TextStyle(
+                  color: _distributor!.currentBalance > 0 ? Colors.red.shade700 : Colors.green.shade700,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,

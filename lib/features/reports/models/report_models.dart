@@ -25,6 +25,7 @@ class StockReportRow {
     required this.isLowStock,
     required this.imeiTrackingEnabled,
     this.unitCost,
+    this.discount,
     this.value,
   });
 
@@ -43,6 +44,7 @@ class StockReportRow {
     isLowStock: json['is_low_stock'] as bool,
     imeiTrackingEnabled: json['imei_tracking_enabled'] as bool,
     unitCost: _toDoubleOrNull(json['unit_cost']),
+    discount: _toDoubleOrNull(json['discount']),
     value: _toDoubleOrNull(json['value']),
   );
 
@@ -64,21 +66,28 @@ class StockReportRow {
 
   /// Null when the viewer lacks reports.view-cost.
   final double? unitCost;
+
+  /// Prorated share of batch-level purchase discount still sitting in
+  /// [quantity] (discount is a lump sum per purchase line, not per unit —
+  /// see PurchaseItem). Null when the viewer lacks reports.view-cost.
+  final double? discount;
   final double? value;
 }
 
 class StockReport {
-  const StockReport({required this.rows, this.totalValue});
+  const StockReport({required this.rows, this.totalValue, this.totalDiscount});
 
   factory StockReport.fromJson(Map<String, dynamic> json) => StockReport(
     rows: (json['data'] as List<dynamic>)
         .map((e) => StockReportRow.fromJson(e as Map<String, dynamic>))
         .toList(),
     totalValue: _toDoubleOrNull(json['total_value']),
+    totalDiscount: _toDoubleOrNull(json['total_discount']),
   );
 
   final List<StockReportRow> rows;
   final double? totalValue;
+  final double? totalDiscount;
 }
 
 class DailyTotal {
@@ -118,6 +127,55 @@ class SalesGroupTotal {
   final double total;
 }
 
+class SalesCategoryModelTotal {
+  const SalesCategoryModelTotal({
+    required this.modelId,
+    required this.name,
+    required this.quantity,
+    required this.total,
+  });
+
+  factory SalesCategoryModelTotal.fromJson(Map<String, dynamic> json) =>
+      SalesCategoryModelTotal(
+        modelId: json['model_id'] as int,
+        name: json['model_name'] as String,
+        quantity: json['quantity'] as int,
+        total: _toDouble(json['total']),
+      );
+
+  final int modelId;
+  final String name;
+  final int quantity;
+  final double total;
+}
+
+class SalesCategoryTotal {
+  const SalesCategoryTotal({
+    required this.categoryId,
+    required this.name,
+    required this.quantity,
+    required this.total,
+    required this.models,
+  });
+
+  factory SalesCategoryTotal.fromJson(Map<String, dynamic> json) =>
+      SalesCategoryTotal(
+        categoryId: json['category_id'] as int,
+        name: json['category_name'] as String,
+        quantity: json['quantity'] as int,
+        total: _toDouble(json['total']),
+        models: (json['models'] as List<dynamic>? ?? [])
+            .map((e) => SalesCategoryModelTotal.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final int categoryId;
+  final String name;
+  final int quantity;
+  final double total;
+  final List<SalesCategoryModelTotal> models;
+}
+
 class NamedTotal {
   const NamedTotal({
     required this.name,
@@ -146,6 +204,7 @@ class SalesSummary {
     required this.totalDue,
     required this.byDay,
     required this.byModel,
+    required this.byCategory,
     required this.byColor,
     required this.bySalesperson,
     required this.byCustomer,
@@ -168,6 +227,9 @@ class SalesSummary {
           (e) =>
               SalesGroupTotal.fromJson(e as Map<String, dynamic>, 'model_name'),
         )
+        .toList(),
+    byCategory: (json['by_category'] as List<dynamic>? ?? [])
+        .map((e) => SalesCategoryTotal.fromJson(e as Map<String, dynamic>))
         .toList(),
     byColor: (json['by_color'] as List<dynamic>? ?? [])
         .map(
@@ -192,6 +254,7 @@ class SalesSummary {
   final double? totalProfit;
   final List<DailyTotal> byDay;
   final List<SalesGroupTotal> byModel;
+  final List<SalesCategoryTotal> byCategory;
   final List<SalesGroupTotal> byColor;
   final List<NamedTotal> bySalesperson;
   final List<NamedTotal> byCustomer;
@@ -307,6 +370,7 @@ class PurchaseProductTotal {
     required this.skuId,
     required this.displayName,
     required this.quantity,
+    required this.discount,
     required this.total,
     required this.avgUnitCost,
   });
@@ -316,6 +380,7 @@ class PurchaseProductTotal {
         skuId: json['sku_id'] as int,
         displayName: json['display_name'] as String,
         quantity: json['quantity'] as int,
+        discount: _toDouble(json['discount']),
         total: _toDouble(json['total']),
         avgUnitCost: _toDouble(json['avg_unit_cost']),
       );
@@ -323,6 +388,7 @@ class PurchaseProductTotal {
   final int skuId;
   final String displayName;
   final int quantity;
+  final double discount;
   final double total;
   final double avgUnitCost;
 }
@@ -333,6 +399,7 @@ class PurchaseSummary {
     required this.to,
     required this.invoiceCount,
     required this.totalPurchases,
+    required this.totalDiscount,
     required this.totalDue,
     required this.byDistributor,
     required this.byProduct,
@@ -344,6 +411,7 @@ class PurchaseSummary {
         to: json['to'] as String,
         invoiceCount: json['invoice_count'] as int,
         totalPurchases: _toDouble(json['total_purchases']),
+        totalDiscount: _toDouble(json['total_discount']),
         totalDue: _toDouble(json['total_due']),
         byDistributor: (json['by_distributor'] as List<dynamic>? ?? [])
             .map(
@@ -362,9 +430,140 @@ class PurchaseSummary {
   final String to;
   final int invoiceCount;
   final double totalPurchases;
+  final double totalDiscount;
   final double totalDue;
   final List<DistributorPurchaseTotal> byDistributor;
   final List<PurchaseProductTotal> byProduct;
+}
+
+class PurchaseDistributorItem {
+  const PurchaseDistributorItem({
+    required this.displayName,
+    required this.sku,
+    required this.quantity,
+    required this.unitCost,
+    required this.discount,
+    required this.lineTotal,
+  });
+
+  factory PurchaseDistributorItem.fromJson(Map<String, dynamic> json) =>
+      PurchaseDistributorItem(
+        displayName: json['display_name'] as String,
+        sku: json['sku'] as String,
+        quantity: json['quantity'] as int,
+        unitCost: _toDouble(json['unit_cost']),
+        discount: _toDouble(json['discount']),
+        lineTotal: _toDouble(json['line_total']),
+      );
+
+  final String displayName;
+  final String sku;
+  final int quantity;
+  final double unitCost;
+  final double discount;
+  final double lineTotal;
+}
+
+class PurchaseDistributorInvoice {
+  const PurchaseDistributorInvoice({
+    required this.invoiceNumber,
+    required this.purchaseDate,
+    required this.quantity,
+    required this.discount,
+    required this.total,
+    required this.dueAmount,
+    required this.items,
+  });
+
+  factory PurchaseDistributorInvoice.fromJson(Map<String, dynamic> json) =>
+      PurchaseDistributorInvoice(
+        invoiceNumber: json['invoice_number'] as String,
+        purchaseDate: json['purchase_date'] as String,
+        quantity: json['quantity'] as int,
+        discount: _toDouble(json['discount']),
+        total: _toDouble(json['total']),
+        dueAmount: _toDouble(json['due_amount']),
+        items: (json['items'] as List<dynamic>? ?? [])
+            .map((e) => PurchaseDistributorItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final String invoiceNumber;
+  final String purchaseDate;
+  final int quantity;
+  final double discount;
+  final double total;
+  final double dueAmount;
+  final List<PurchaseDistributorItem> items;
+}
+
+class PurchaseDistributorGroup {
+  const PurchaseDistributorGroup({
+    required this.distributorId,
+    required this.distributorName,
+    required this.invoiceCount,
+    required this.totalQuantity,
+    required this.totalPurchases,
+    required this.totalDiscount,
+    required this.totalDue,
+    required this.invoices,
+  });
+
+  factory PurchaseDistributorGroup.fromJson(Map<String, dynamic> json) =>
+      PurchaseDistributorGroup(
+        distributorId: json['distributor_id'] as int,
+        distributorName: json['distributor_name'] as String,
+        invoiceCount: json['invoice_count'] as int,
+        totalQuantity: json['total_quantity'] as int,
+        totalPurchases: _toDouble(json['total_purchases']),
+        totalDiscount: _toDouble(json['total_discount']),
+        totalDue: _toDouble(json['total_due']),
+        invoices: (json['invoices'] as List<dynamic>? ?? [])
+            .map((e) => PurchaseDistributorInvoice.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final int distributorId;
+  final String distributorName;
+  final int invoiceCount;
+  final int totalQuantity;
+  final double totalPurchases;
+  final double totalDiscount;
+  final double totalDue;
+  final List<PurchaseDistributorInvoice> invoices;
+}
+
+class DistributorWisePurchaseReport {
+  const DistributorWisePurchaseReport({
+    required this.from,
+    required this.to,
+    required this.invoiceCount,
+    required this.totalPurchases,
+    required this.totalDiscount,
+    required this.totalDue,
+    required this.distributors,
+  });
+
+  factory DistributorWisePurchaseReport.fromJson(Map<String, dynamic> json) =>
+      DistributorWisePurchaseReport(
+        from: json['from'] as String,
+        to: json['to'] as String,
+        invoiceCount: json['invoice_count'] as int,
+        totalPurchases: _toDouble(json['total_purchases']),
+        totalDiscount: _toDouble(json['total_discount']),
+        totalDue: _toDouble(json['total_due']),
+        distributors: (json['distributors'] as List<dynamic>? ?? [])
+            .map((e) => PurchaseDistributorGroup.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final String from;
+  final String to;
+  final int invoiceCount;
+  final double totalPurchases;
+  final double totalDiscount;
+  final double totalDue;
+  final List<PurchaseDistributorGroup> distributors;
 }
 
 class PurchasePriceHistoryRow {
@@ -375,6 +574,7 @@ class PurchasePriceHistoryRow {
     required this.distributorName,
     required this.quantity,
     required this.unitCost,
+    required this.discount,
     required this.remainingQuantity,
   });
 
@@ -386,6 +586,7 @@ class PurchasePriceHistoryRow {
         distributorName: json['distributor_name'] as String,
         quantity: json['quantity'] as int,
         unitCost: _toDouble(json['unit_cost']),
+        discount: _toDouble(json['discount']),
         remainingQuantity: json['remaining_quantity'] as int,
       );
 
@@ -395,6 +596,7 @@ class PurchasePriceHistoryRow {
   final String distributorName;
   final int quantity;
   final double unitCost;
+  final double discount;
   final int remainingQuantity;
 }
 

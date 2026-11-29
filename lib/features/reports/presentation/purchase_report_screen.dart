@@ -30,6 +30,8 @@ class PurchaseReportScreen extends ConsumerWidget {
                     const SizedBox(height: 8),
                     _row('Invoices', '${summary.invoiceCount}'),
                     _row('Total Purchases', summary.totalPurchases.toStringAsFixed(2)),
+                    if (summary.totalDiscount > 0)
+                      _row('Total Discount', summary.totalDiscount.toStringAsFixed(2)),
                     _row('Total Due to Distributors', summary.totalDue.toStringAsFixed(2)),
                   ],
                 ),
@@ -52,7 +54,10 @@ class PurchaseReportScreen extends ConsumerWidget {
             for (final row in summary.byProduct)
               ListTile(
                 title: Text(row.displayName),
-                subtitle: Text('${row.quantity} unit(s) · avg ${row.avgUnitCost.toStringAsFixed(2)}'),
+                subtitle: Text(
+                  '${row.quantity} unit(s) · avg ${row.avgUnitCost.toStringAsFixed(2)}'
+                  '${row.discount > 0 ? ' · discount ${row.discount.toStringAsFixed(2)}' : ''}',
+                ),
                 trailing: Text(row.total.toStringAsFixed(2)),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(

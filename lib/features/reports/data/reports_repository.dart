@@ -52,6 +52,22 @@ class ReportsRepository {
         return SalesSummary.fromJson(res.data);
       });
 
+  Future<List<int>> exportSalesSummaryExcel() => _run(() async {
+        final res = await _dio.get<List<int>>(
+          '/reports/sales/summary/export/excel',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return res.data!;
+      });
+
+  Future<List<int>> exportSalesSummaryPdf() => _run(() async {
+        final res = await _dio.get<List<int>>(
+          '/reports/sales/summary/export/pdf',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return res.data!;
+      });
+
   Future<SalesDetailReport> getSalesDetails({DateTime? from, DateTime? to}) => _run(() async {
         final res = await _dio.get('/reports/sales/details', queryParameters: {
           if (from != null) 'from': _dateOnly(from),
@@ -78,6 +94,39 @@ class ReportsRepository {
   Future<PurchaseSummary> getPurchaseSummary() => _run(() async {
         final res = await _dio.get('/reports/purchases/summary');
         return PurchaseSummary.fromJson(res.data);
+      });
+
+  Future<DistributorWisePurchaseReport> getDistributorWisePurchases({DateTime? from, DateTime? to}) =>
+      _run(() async {
+        final res = await _dio.get('/reports/purchases/by-distributor', queryParameters: {
+          if (from != null) 'from': _dateOnly(from),
+          if (to != null) 'to': _dateOnly(to),
+        });
+        return DistributorWisePurchaseReport.fromJson(res.data);
+      });
+
+  Future<List<int>> exportDistributorWisePurchasesExcel({DateTime? from, DateTime? to}) => _run(() async {
+        final res = await _dio.get<List<int>>(
+          '/reports/purchases/by-distributor/export/excel',
+          queryParameters: {
+            if (from != null) 'from': _dateOnly(from),
+            if (to != null) 'to': _dateOnly(to),
+          },
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return res.data!;
+      });
+
+  Future<List<int>> exportDistributorWisePurchasesPdf({DateTime? from, DateTime? to}) => _run(() async {
+        final res = await _dio.get<List<int>>(
+          '/reports/purchases/by-distributor/export/pdf',
+          queryParameters: {
+            if (from != null) 'from': _dateOnly(from),
+            if (to != null) 'to': _dateOnly(to),
+          },
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return res.data!;
       });
 
   Future<List<PurchasePriceHistoryRow>> getPurchasePriceHistory(int skuId) => _run(() async {

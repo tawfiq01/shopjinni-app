@@ -30,7 +30,8 @@ class PurchasePriceHistoryScreen extends ConsumerWidget {
                   title: Text('${row.unitCost.toStringAsFixed(2)} / unit'),
                   subtitle: Text(
                     '${row.date} · ${row.distributorName} · Inv# ${row.invoiceNumber}\n'
-                    'Purchased ${row.quantity}, ${row.remainingQuantity} remaining',
+                    'Purchased ${row.quantity}, ${row.remainingQuantity} remaining'
+                    '${row.discount > 0 ? '\nDiscount: ${row.discount.toStringAsFixed(2)}' : ''}',
                   ),
                   isThreeLine: true,
                 ),

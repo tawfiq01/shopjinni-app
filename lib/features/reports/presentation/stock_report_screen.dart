@@ -123,19 +123,41 @@ class StockReportScreen extends ConsumerWidget {
                           horizontal: 16,
                           vertical: 12,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Total Stock Value',
-                              style: Theme.of(context).textTheme.titleSmall,
+                            Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Total Stock Value',
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  report.totalValue!.toStringAsFixed(2),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              report.totalValue!.toStringAsFixed(2),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                            if (report.totalDiscount != null &&
+                                report.totalDiscount! > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Discount in current stock'),
+                                    Text(
+                                      report.totalDiscount!.toStringAsFixed(2),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -176,7 +198,8 @@ class StockReportScreen extends ConsumerWidget {
                                       title: Text(row.displayName),
                                       subtitle: Text(
                                         '${row.brand} · Reorder level: ${row.reorderLevel}'
-                                        '${row.value != null ? ' · Value: ${row.value!.toStringAsFixed(2)}' : ''}',
+                                        '${row.value != null ? ' · Value: ${row.value!.toStringAsFixed(2)}' : ''}'
+                                        '${row.discount != null && row.discount! > 0 ? ' · Discount: ${row.discount!.toStringAsFixed(2)}' : ''}',
                                       ),
                                       trailing: Text(
                                         '${row.quantity}',

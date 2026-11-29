@@ -70,6 +70,24 @@ final purchaseSummaryProvider = FutureProvider.autoDispose<PurchaseSummary>((ref
   return ref.watch(reportsRepositoryProvider).getPurchaseSummary();
 });
 
+// null = the backend's default range (last 30 days).
+class DistributorPurchasesDateRangeNotifier extends Notifier<DateTimeRange?> {
+  @override
+  DateTimeRange? build() => null;
+
+  void set(DateTimeRange? value) => state = value;
+}
+
+final distributorPurchasesDateRangeProvider =
+    NotifierProvider<DistributorPurchasesDateRangeNotifier, DateTimeRange?>(
+        DistributorPurchasesDateRangeNotifier.new);
+
+final distributorWisePurchasesProvider =
+    FutureProvider.autoDispose<DistributorWisePurchaseReport>((ref) {
+  final range = ref.watch(distributorPurchasesDateRangeProvider);
+  return ref.watch(reportsRepositoryProvider).getDistributorWisePurchases(from: range?.start, to: range?.end);
+});
+
 final purchasePriceHistoryProvider =
     FutureProvider.autoDispose.family<List<PurchasePriceHistoryRow>, int>((ref, skuId) {
   return ref.watch(reportsRepositoryProvider).getPurchasePriceHistory(skuId);

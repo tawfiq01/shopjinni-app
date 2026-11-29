@@ -5,6 +5,7 @@ import '../../../core/auth/auth_state.dart';
 import 'cash_position_screen.dart';
 import 'dues_report_screen.dart';
 import 'imei_history_screen.dart';
+import 'purchase_distributor_report_screen.dart';
 import 'purchase_report_screen.dart';
 import 'sales_detail_report_screen.dart';
 import 'sales_report_screen.dart';
@@ -27,6 +28,12 @@ class ReportsHomeScreen extends ConsumerWidget {
       ('Sales Details Report', Icons.receipt_long_outlined, (_) => const SalesDetailReportScreen()),
       if (canViewPurchaseCost)
         ('Purchase Summary', Icons.shopping_bag_outlined, (_) => const PurchaseReportScreen()),
+      if (canViewPurchaseCost)
+        (
+          'Purchase Report by Distributor',
+          Icons.local_shipping_outlined,
+          (_) => const PurchaseDistributorReportScreen(),
+        ),
       ('Customer & Distributor Dues', Icons.account_balance_wallet_outlined, (_) => const DuesReportScreen()),
       ('Cash / Bank / MFS Position', Icons.account_balance_outlined, (_) => const CashPositionScreen()),
       ('IMEI History', Icons.history, (_) => const ImeiHistoryScreen()),

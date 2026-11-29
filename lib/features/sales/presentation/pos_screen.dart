@@ -37,6 +37,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   bool _submitting = false;
   String? _error;
 
+  int get _totalQuantity => _cart.fold(0, (sum, l) => sum + l.quantity.value);
   double get _subtotal => _cart.fold(0.0, (sum, l) => sum + l.quantity.value * l.unitPrice);
   double get _discountTotal => _cart.fold(0.0, (sum, l) => sum + l.discount);
   double get _total => _subtotal - _discountTotal;
@@ -507,6 +508,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 ),
               ),
               const Divider(height: 32),
+              _totalsRow('Total Quantity', _totalQuantity.toDouble(), displayValue: '$_totalQuantity'),
               _totalsRow('Subtotal', _subtotal),
               _totalsRow('Discount', _discountTotal),
               _totalsRow('Total', _total, bold: true),
@@ -538,7 +540,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     );
   }
 
-  Widget _totalsRow(String label, double value, {bool bold = false, Color? color}) {
+  Widget _totalsRow(String label, double value, {bool bold = false, Color? color, String? displayValue}) {
     final style = TextStyle(
       fontWeight: bold ? FontWeight.bold : FontWeight.normal,
       color: color,
@@ -549,7 +551,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: style),
-          Text(value.toStringAsFixed(2), style: style),
+          Text(displayValue ?? value.toStringAsFixed(2), style: style),
         ],
       ),
     );
