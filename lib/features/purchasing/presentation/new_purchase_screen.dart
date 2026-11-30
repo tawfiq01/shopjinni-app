@@ -110,19 +110,6 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
               onChanged: (value) => setState(() => _distributor = value),
             ),
           ),
-          if (_distributor != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _distributor!.currentBalance > 0
-                    ? 'Due to this distributor: ${_distributor!.currentBalance.toStringAsFixed(2)}'
-                    : 'No due with this distributor.',
-                style: TextStyle(
-                  color: _distributor!.currentBalance > 0 ? Colors.red.shade700 : Colors.green.shade700,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
           const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -239,6 +226,21 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
               Text('Due: ${(_total - _paid).toStringAsFixed(2)}'),
             ],
           ),
+          if (_distributor != null) ...[
+            const SizedBox(height: 8),
+            Builder(builder: (context) {
+              final dueAfterPurchase = _distributor!.currentBalance + _total - _paid;
+              return Text(
+                dueAfterPurchase > 0
+                    ? "${_distributor!.name}'s due after this purchase: ${dueAfterPurchase.toStringAsFixed(2)}"
+                    : "No due with ${_distributor!.name} after this purchase.",
+                style: TextStyle(
+                  color: dueAfterPurchase > 0 ? Colors.red.shade700 : Colors.green.shade700,
+                  fontWeight: FontWeight.bold,
+                ),
+              );
+            }),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

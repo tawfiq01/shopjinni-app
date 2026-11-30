@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/auth_state.dart';
 import '../../reports/application/reports_providers.dart';
+import '../../reports/presentation/purchase_report_screen.dart';
 import '../../reports/presentation/stock_report_screen.dart';
 import '../application/dashboard_providers.dart';
 
@@ -11,6 +13,9 @@ class DashboardSummarySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(dashboardSummaryProvider);
+    final user = ref.watch(authControllerProvider).user;
+    final canViewPurchaseCost =
+        (user?.can('reports.view-cost') ?? false) || (user?.can('purchases.manage') ?? false);
 
     return summaryAsync.when(
       loading: () => const Padding(
@@ -50,6 +55,28 @@ class DashboardSummarySection extends ConsumerWidget {
                   subtitle: '${summary.thisMonth.salesCount} invoice(s)'
                       '${summary.thisMonth.profit != null ? ' · profit ${summary.thisMonth.profit!.toStringAsFixed(2)}' : ''}',
                 ),
+                if (canViewPurchaseCost) ...[
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.shopping_bag_outlined,
+                    label: "Today's Purchases",
+                    value: summary.today.purchaseTotal.toStringAsFixed(2),
+                    subtitle: '${summary.today.purchaseCount} invoice(s)',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const PurchaseReportScreen()),
+                    ),
+                  ),
+                  _StatCard(
+                    width: cardWidth,
+                    icon: Icons.inventory_2_outlined,
+                    label: "This Month's Purchases",
+                    value: summary.thisMonth.purchaseTotal.toStringAsFixed(2),
+                    subtitle: '${summary.thisMonth.purchaseCount} invoice(s)',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const PurchaseReportScreen()),
+                    ),
+                  ),
+                ],
                 _StatCard(
                   width: cardWidth,
                   icon: Icons.warning_amber_outlined,

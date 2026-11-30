@@ -88,6 +88,18 @@ class ReportsRepository {
         return res.data!;
       });
 
+  Future<List<int>> exportSalesDetailsPdf({DateTime? from, DateTime? to}) => _run(() async {
+        final res = await _dio.get<List<int>>(
+          '/reports/sales/details/export/pdf',
+          queryParameters: {
+            if (from != null) 'from': _dateOnly(from),
+            if (to != null) 'to': _dateOnly(to),
+          },
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return res.data!;
+      });
+
   String _dateOnly(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 

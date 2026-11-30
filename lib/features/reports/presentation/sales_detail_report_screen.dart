@@ -16,7 +16,9 @@ class SalesDetailReportScreen extends ConsumerStatefulWidget {
 }
 
 class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScreen> {
-  bool _downloading = false;
+  bool _downloadingExcel = false;
+  bool _downloadingPdf = false;
+  int? _categoryFilter;
 
   Future<void> _pickDateRange() async {
     final current = ref.read(salesDetailsDateRangeProvider);
@@ -31,8 +33,8 @@ class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScree
     }
   }
 
-  Future<void> _download(SalesDetailReport report) async {
-    setState(() => _downloading = true);
+  Future<void> _downloadExcel(SalesDetailReport report) async {
+    setState(() => _downloadingExcel = true);
     try {
       final range = ref.read(salesDetailsDateRangeProvider);
       final bytes = await ref.read(reportsRepositoryProvider).exportSalesDetails(
@@ -53,7 +55,33 @@ class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScree
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
-      if (mounted) setState(() => _downloading = false);
+      if (mounted) setState(() => _downloadingExcel = false);
+    }
+  }
+
+  Future<void> _downloadPdf(SalesDetailReport report) async {
+    setState(() => _downloadingPdf = true);
+    try {
+      final range = ref.read(salesDetailsDateRangeProvider);
+      final bytes = await ref.read(reportsRepositoryProvider).exportSalesDetailsPdf(
+            from: range?.start,
+            to: range?.end,
+          );
+      await FileSaver.instance.saveFile(
+        name: 'sales-details_${report.from}_to_${report.to}',
+        bytes: Uint8List.fromList(bytes),
+        fileExtension: 'pdf',
+        mimeType: MimeType.pdf,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF file downloaded.')));
+      }
+    } on ReportsException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingPdf = false);
     }
   }
 
@@ -69,12 +97,24 @@ class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScree
           reportAsync.when(
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
-            data: (report) => IconButton(
-              icon: _downloading
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.download_outlined),
-              tooltip: 'Download as Excel',
-              onPressed: _downloading ? null : () => _download(report),
+            data: (report) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: _downloadingExcel
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.grid_on_outlined),
+                  tooltip: 'Download as Excel',
+                  onPressed: _downloadingExcel ? null : () => _downloadExcel(report),
+                ),
+                IconButton(
+                  icon: _downloadingPdf
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.picture_as_pdf_outlined),
+                  tooltip: 'Download as PDF',
+                  onPressed: _downloadingPdf ? null : () => _downloadPdf(report),
+                ),
+              ],
             ),
           ),
         ],
@@ -101,8 +141,47 @@ class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScree
                 if (report.rows.isEmpty) {
                   return const Center(child: Text('No sales in this range.'));
                 }
+
+                final categories = <int, String>{};
+                for (final row in report.rows) {
+                  if (row.categoryId != null) {
+                    categories[row.categoryId!] = row.categoryName ?? 'Unknown';
+                  }
+                }
+                final sortedCategories = categories.entries.toList()
+                  ..sort((a, b) => a.value.compareTo(b.value));
+
+                final filteredRows = _categoryFilter == null
+                    ? report.rows
+                    : report.rows.where((row) => row.categoryId == _categoryFilter).toList();
+                final filteredQuantity = filteredRows.fold<int>(0, (sum, row) => sum + row.quantity);
+                final filteredTotal = filteredRows.fold<double>(0, (sum, row) => sum + row.lineTotal);
+                final filteredProfit = filteredRows.any((row) => row.profit != null)
+                    ? filteredRows.fold<double>(0, (sum, row) => sum + (row.profit ?? 0))
+                    : null;
+
                 return Column(
                   children: [
+                    if (sortedCategories.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: DropdownButtonFormField<int?>(
+                          initialValue: _categoryFilter,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(value: null, child: Text('All categories')),
+                            ...sortedCategories.map(
+                              (entry) => DropdownMenuItem<int?>(value: entry.key, child: Text(entry.value)),
+                            ),
+                          ],
+                          onChanged: (value) => setState(() => _categoryFilter = value),
+                        ),
+                      ),
                     Container(
                       width: double.infinity,
                       color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -110,45 +189,70 @@ class _SalesDetailReportScreenState extends ConsumerState<SalesDetailReportScree
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('${report.totalQuantity} unit(s) · ${report.rows.length} line(s)'),
+                          Text('$filteredQuantity unit(s) · ${filteredRows.length} line(s)'),
                           Text(
-                            'Total: ${report.totalSales.toStringAsFixed(2)}'
-                            '${report.totalProfit != null ? ' · Profit: ${report.totalProfit!.toStringAsFixed(2)}' : ''}',
+                            'Total: ${filteredTotal.toStringAsFixed(2)}'
+                            '${filteredProfit != null ? ' · Profit: ${filteredProfit.toStringAsFixed(2)}' : ''}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                     ),
                     Expanded(
-                      child: ListView.separated(
-                        itemCount: report.rows.length,
-                        separatorBuilder: (context, index) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final row = report.rows[index];
-                          return ListTile(
-                            title: Text(
-                              row.isDemo ? '${row.displayName} · DEMO' : row.displayName,
-                              style: TextStyle(
-                                color: row.isDemo ? Colors.red.shade700 : null,
-                                fontWeight: row.isDemo ? FontWeight.bold : null,
-                              ),
+                      child: filteredRows.isEmpty
+                          ? const Center(child: Text('No sales in this category.'))
+                          : ListView.separated(
+                              itemCount: filteredRows.length,
+                              separatorBuilder: (context, index) => const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final row = filteredRows[index];
+                                return ListTile(
+                                  title: Row(
+                                    children: [
+                                      if (row.categoryName != null)
+                                        Container(
+                                          margin: const EdgeInsets.only(right: 6),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).colorScheme.secondaryContainer,
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            row.categoryName!,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(context).colorScheme.onSecondaryContainer,
+                                            ),
+                                          ),
+                                        ),
+                                      Expanded(
+                                        child: Text(
+                                          row.isDemo ? '${row.displayName} · DEMO' : row.displayName,
+                                          style: TextStyle(
+                                            color: row.isDemo ? Colors.red.shade700 : null,
+                                            fontWeight: row.isDemo ? FontWeight.bold : null,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  subtitle: Text(
+                                    '${row.invoiceNumber} · ${row.saleDate}'
+                                    '${row.customer != null ? ' · ${row.customer}' : ''}'
+                                    '${row.imei != null ? ' · IMEI ${row.imei}' : ''}'
+                                    '\n${row.quantity} × ${row.unitPrice.toStringAsFixed(2)}'
+                                    '${row.discount > 0 ? ' - ${row.discount.toStringAsFixed(2)} disc.' : ''}'
+                                    '${row.profit != null ? ' · profit ${row.profit!.toStringAsFixed(2)}' : ''}',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: Text(
+                                    row.lineTotal.toStringAsFixed(2),
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                );
+                              },
                             ),
-                            subtitle: Text(
-                              '${row.invoiceNumber} · ${row.saleDate}'
-                              '${row.customer != null ? ' · ${row.customer}' : ''}'
-                              '${row.imei != null ? ' · IMEI ${row.imei}' : ''}'
-                              '\n${row.quantity} × ${row.unitPrice.toStringAsFixed(2)}'
-                              '${row.discount > 0 ? ' - ${row.discount.toStringAsFixed(2)} disc.' : ''}'
-                              '${row.profit != null ? ' · profit ${row.profit!.toStringAsFixed(2)}' : ''}',
-                            ),
-                            isThreeLine: true,
-                            trailing: Text(
-                              row.lineTotal.toStringAsFixed(2),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          );
-                        },
-                      ),
                     ),
                   ],
                 );

@@ -2,17 +2,23 @@ class DashboardPeriodStats {
   const DashboardPeriodStats({
     required this.salesTotal,
     required this.salesCount,
+    required this.purchaseTotal,
+    required this.purchaseCount,
     this.profit,
   });
 
   factory DashboardPeriodStats.fromJson(Map<String, dynamic> json) => DashboardPeriodStats(
         salesTotal: (json['sales_total'] as num).toDouble(),
         salesCount: json['sales_count'] as int,
+        purchaseTotal: (json['purchase_total'] as num?)?.toDouble() ?? 0,
+        purchaseCount: json['purchase_count'] as int? ?? 0,
         profit: json['profit'] == null ? null : (json['profit'] as num).toDouble(),
       );
 
   final double salesTotal;
   final int salesCount;
+  final double purchaseTotal;
+  final int purchaseCount;
   /// Null when the viewer lacks reports.view-cost.
   final double? profit;
 }

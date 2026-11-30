@@ -277,6 +277,8 @@ class SalesDetailRow {
     this.imei,
     this.unitCost,
     this.profit,
+    this.categoryId,
+    this.categoryName,
   });
 
   factory SalesDetailRow.fromJson(Map<String, dynamic> json) => SalesDetailRow(
@@ -285,6 +287,8 @@ class SalesDetailRow {
     customer: json['customer'] as String?,
     salesperson: json['salesperson'] as String?,
     branch: json['branch'] as String?,
+    categoryId: json['category_id'] as int?,
+    categoryName: json['category_name'] as String?,
     sku: json['sku'] as String,
     displayName: json['display_name'] as String,
     imei: json['imei'] as String?,
@@ -302,6 +306,8 @@ class SalesDetailRow {
   final String? customer;
   final String? salesperson;
   final String? branch;
+  final int? categoryId;
+  final String? categoryName;
   final String sku;
   final String displayName;
   final String? imei;

@@ -19,6 +19,7 @@ class PurchaseDistributorReportScreen extends ConsumerStatefulWidget {
 class _PurchaseDistributorReportScreenState extends ConsumerState<PurchaseDistributorReportScreen> {
   bool _downloadingExcel = false;
   bool _downloadingPdf = false;
+  int? _distributorFilter;
 
   Future<void> _pickDateRange() async {
     final current = ref.read(distributorPurchasesDateRangeProvider);
@@ -141,9 +142,47 @@ class _PurchaseDistributorReportScreenState extends ConsumerState<PurchaseDistri
                 if (report.distributors.isEmpty) {
                   return const Center(child: Text('No purchases in this range.'));
                 }
+
+                final sortedDistributors = report.distributors.toList()
+                  ..sort((a, b) => a.distributorName.compareTo(b.distributorName));
+
+                final filteredGroups = _distributorFilter == null
+                    ? report.distributors
+                    : report.distributors.where((d) => d.distributorId == _distributorFilter).toList();
+
+                final summaryInvoiceCount = _distributorFilter == null
+                    ? report.invoiceCount
+                    : filteredGroups.fold<int>(0, (sum, d) => sum + d.invoiceCount);
+                final summaryTotalPurchases = _distributorFilter == null
+                    ? report.totalPurchases
+                    : filteredGroups.fold<double>(0, (sum, d) => sum + d.totalPurchases);
+                final summaryTotalDiscount = _distributorFilter == null
+                    ? report.totalDiscount
+                    : filteredGroups.fold<double>(0, (sum, d) => sum + d.totalDiscount);
+                final summaryTotalDue = _distributorFilter == null
+                    ? report.totalDue
+                    : filteredGroups.fold<double>(0, (sum, d) => sum + d.totalDue);
+
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    DropdownButtonFormField<int?>(
+                      initialValue: _distributorFilter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Distributor',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('All distributors')),
+                        ...sortedDistributors.map(
+                          (d) => DropdownMenuItem<int?>(value: d.distributorId, child: Text(d.distributorName)),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() => _distributorFilter = value),
+                    ),
+                    const SizedBox(height: 16),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -153,17 +192,22 @@ class _PurchaseDistributorReportScreenState extends ConsumerState<PurchaseDistri
                             Text('${report.from} to ${report.to}',
                                 style: Theme.of(context).textTheme.labelLarge),
                             const SizedBox(height: 8),
-                            _row('Invoices', '${report.invoiceCount}'),
-                            _row('Total Purchases', report.totalPurchases.toStringAsFixed(2)),
-                            if (report.totalDiscount > 0)
-                              _row('Total Discount', report.totalDiscount.toStringAsFixed(2)),
-                            _row('Total Due', report.totalDue.toStringAsFixed(2), bold: true),
+                            _row('Invoices', '$summaryInvoiceCount'),
+                            _row('Total Purchases', summaryTotalPurchases.toStringAsFixed(2)),
+                            if (summaryTotalDiscount > 0)
+                              _row('Total Discount', summaryTotalDiscount.toStringAsFixed(2)),
+                            _row('Total Due', summaryTotalDue.toStringAsFixed(2), bold: true),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    for (final distributor in report.distributors) ...[
+                    if (filteredGroups.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(child: Text('No purchases for this distributor in this range.')),
+                      ),
+                    for (final distributor in filteredGroups) ...[
                       ListTile(
                         title: Text(distributor.distributorName,
                             style: Theme.of(context).textTheme.titleMedium),
